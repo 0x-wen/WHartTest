@@ -61,6 +61,20 @@ class Command(BaseCommand):
                 )
             )
 
+        # 确保管理员用户拥有全套默认提示词（包含需求评审专项分析提示词）
+        try:
+            from prompts.services import initialize_user_prompts
+            prompt_result = initialize_user_prompts(admin_user, force_update=False, language='zh')
+            created_cnt = prompt_result.get('summary', {}).get('created_count', 0)
+            if created_cnt:
+                self.stdout.write(
+                    self.style.SUCCESS(f'已为管理员初始化 {created_cnt} 个默认提示词')
+                )
+        except Exception as exc:
+            self.stdout.write(
+                self.style.WARNING(f'默认提示词初始化跳过: {exc}')
+            )
+
         # 创建默认API Key（用于MCP服务）
         from api_keys.models import APIKey
 

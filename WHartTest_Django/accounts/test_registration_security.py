@@ -1,6 +1,8 @@
 from django.contrib.auth.models import User
 from rest_framework.test import APITestCase
 
+from prompts.models import PromptType, UserPrompt
+
 
 class UserRegistrationSecurityTests(APITestCase):
     def test_registration_cannot_set_privileged_account_flags(self):
@@ -36,3 +38,23 @@ class UserRegistrationSecurityTests(APITestCase):
         )
         self.assertEqual(login_response.status_code, 200)
         self.assertFalse(login_response.json()["data"]["user"]["is_staff"])
+
+    def test_registration_initializes_default_prompts(self):
+        response = self.client.post(
+            "/api/accounts/register/",
+            {
+                "username": "prompt-init-user",
+                "password": "Test1234!",
+                "email": "promptinit@example.com",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        user = User.objects.get(username="prompt-init-user")
+        prompts = UserPrompt.objects.filter(user=user)
+        self.assertGreater(prompts.count(), 0)
+        self.assertTrue(
+            prompts.filter(prompt_type=PromptType.COMPLETENESS_ANALYSIS).exists()
+        )
+        self.assertTrue(prompts.filter(prompt_type=PromptType.GENERAL).exists())

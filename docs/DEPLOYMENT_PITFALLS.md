@@ -62,6 +62,12 @@
     docker restart wharttest-backend
     ```
 
+### 6. 需求评审提示“用户未配置完整性/一致性等 6 个分析提示词”
+* **问题现象**：初始化后直接执行需求评审报错：6 项专项分析均提示未配置提示词。
+* **根因分析**：`init_default_prompts` 管理命令仅创建 `TEST_CASE_EXECUTION` 1 条提示词，而 6 项需求评审提示词及全部 15 条按用户隔离的默认模板位于 `prompts/default_templates/`，原设计需用户在前端 **AI 对话 → 提示词管理 → 初始化提示词** 手动触发。
+* **修复方案（已固化至 [accounts/serializers.py](../WHartTest_Django/accounts/serializers.py) 与 [init_admin.py](../WHartTest_Django/accounts/management/commands/init_admin.py)）**：
+  * 在 `UserSerializer.create`、`UserRegistrationSerializer.create` 以及 `init_admin` 中自动调用 `initialize_user_prompts(user, force_update=False, language="zh")`，新注册/后台新建/初始管理员账号均开箱即用拥有全套 15 条提示词（同时保留前端手动重初始化切换中英文的能力）。
+
 ---
 
 ## 二、 首次部署后必须知道的操作与权限说明

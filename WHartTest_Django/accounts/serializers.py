@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib.auth.models import User, Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from rest_framework import serializers
@@ -5,6 +7,18 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework_simplejwt.serializers import (
     TokenObtainPairSerializer as BaseTokenObtainPairSerializer,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _initialize_default_prompts_for_user(user: User) -> None:
+    """Initialize default system and review prompts for newly created users."""
+    try:
+        from prompts.services import initialize_user_prompts
+
+        initialize_user_prompts(user, force_update=False, language="zh")
+    except Exception:
+        logger.exception("Failed to initialize default prompts for user %s", user.username)
 
 # 权限名称翻译映射
 # 您可以根据实际的权限名称进行扩展
@@ -272,6 +286,7 @@ class UserSerializer(serializers.ModelSerializer):
             is_staff=validated_data.get("is_staff", False),
             is_active=validated_data.get("is_active", True),
         )
+        _initialize_default_prompts_for_user(user)
 
         return user
 
@@ -297,7 +312,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "is_staff", "is_active")
 
     def create(self, validated_data):
-        return User.objects.create_user(
+        user = User.objects.create_user(
             username=validated_data["username"],
             email=validated_data["email"],
             password=validated_data["password"],
@@ -305,6 +320,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
             is_superuser=False,
             is_active=True,
         )
+        _initialize_default_prompts_for_user(user)
+        return user
 
 
 class UserDetailSerializer(serializers.ModelSerializer):
