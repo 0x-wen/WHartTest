@@ -267,6 +267,8 @@ langdetect==1.0.9
 # Celery异步任务队列 - BSD许可证 (当前版本: 5.4.0)
 # https://github.com/celery/celery/blob/main/LICENSE
 celery==5.4.0
+# 固定兼容 redis==5.2.0 的 kombu 版本（kombu>=5.7.0 要求 redis>=6.1.0，与 celery 5.4.0 冲突）
+kombu==5.4.2
 
 # Celery Beat 数据库调度器 - BSD许可证
 # https://github.com/celery/django-celery-beat/blob/main/LICENSE

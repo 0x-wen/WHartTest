@@ -263,7 +263,7 @@ RUN set -eux; \
     npm install -g --registry="${NPM_REGISTRY}" \
       "@playwright/cli@${PLAYWRIGHT_CLI_VERSION}" \
       "playwright@${PLAYWRIGHT_CLI_CORE_VERSION}"; \
-    /usr/local/bin/playwright install chromium; \
+    PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.playwright.dev /usr/local/bin/playwright install chromium; \
     /usr/local/bin/playwright --version; \
     playwright-cli --version; \
     chmod -R a+rX /opt/ms-playwright

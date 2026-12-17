@@ -5,6 +5,8 @@ WORKDIR /app
 
 ARG NPM_REGISTRY=https://registry.npmjs.org
 
+RUN apk add --no-cache python3 make g++
+
 COPY package.json ./
 RUN npm config set registry "${NPM_REGISTRY}" && npm install
 

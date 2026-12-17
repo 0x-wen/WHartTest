@@ -57,11 +57,15 @@ USAGE
 
 load_env_file() {
   if [ -f "$ENV_FILE" ]; then
+    local tmp_env=""
+    tmp_env=$(mktemp)
+    sed 's/\r$//' "$ENV_FILE" > "$tmp_env"
     echo "检测到环境文件: $ENV_FILE"
     set -a
     # shellcheck disable=SC1090
-    source <(sed 's/\r$//' "$ENV_FILE")
+    source "$tmp_env"
     set +a
+    rm -f "$tmp_env"
   fi
 }
 
@@ -144,7 +148,7 @@ ensure_env_secret() {
   generated="$prefix$(random_secret "$bytes")" || return 1
   env_file_set "$name" "$generated"
   export "$name=$generated"
-  echo "已自动生成 $name 并写入 $ENV_FILE（无需手工配置）"
+  echo "已自动生成 $name 并写入 ${ENV_FILE}（无需手工配置）"
 }
 
 # 同步 WS 认证密钥到本机执行器配置（config.toml / config.example.toml）。
@@ -195,12 +199,12 @@ bootstrap_env_secrets() {
 
   if [ ! -f "$ENV_FILE" ]; then
     if [ ! -f .env.example ]; then
-      echo "错误：未找到 $ENV_FILE，且没有 .env.example 可作为模板" >&2
+      echo "错误：未找到 ${ENV_FILE}，且没有 .env.example 可作为模板" >&2
       return 1
     fi
     cp .env.example "$ENV_FILE"
     chmod 600 "$ENV_FILE" 2>/dev/null || true
-    echo "未检测到 $ENV_FILE，已从 .env.example 创建"
+    echo "未检测到 ${ENV_FILE}，已从 .env.example 创建"
     # 新建的 .env 需要立即生效，否则后续步骤读不到示例里的其它配置
     set -a
     # shellcheck disable=SC1090
@@ -881,7 +885,7 @@ select_source_from_candidates() {
     fi
   done <<< "$candidates"
 
-  wait "${pids[@]}" 2>/dev/null || true
+  wait ${pids[@]+"${pids[@]}"} 2>/dev/null || true
 
   # 按速度排序选最快
   local results=""
@@ -1651,7 +1655,7 @@ select_remote_candidate() {
   done <<< "$candidates"
 
   # 等待所有并行探测完成
-  wait "${pids[@]}" 2>/dev/null || true
+  wait ${pids[@]+"${pids[@]}"} 2>/dev/null || true
 
   # 收集结果
   local f=""
@@ -1720,7 +1724,7 @@ pull_image_with_fallback() {
     return 0
   fi
 
-  echo "⚠ $env_name 拉取失败（$current_image），尝试备选镜像源..."
+  echo "⚠ $env_name 拉取失败（${current_image}），尝试备选镜像源..."
 
   local candidate_name candidate_kind candidate_time fallback_image
   if [ -n "$ranked" ]; then
@@ -1860,7 +1864,9 @@ validate_compose_file() {
 
 compose_has_service() {
   local service_name="$1"
-  "${COMPOSE_CMD[@]}" -f "$COMPOSE_FILE" config --services 2>/dev/null | grep -Fxq "$service_name"
+  local services=""
+  services=$("${COMPOSE_CMD[@]}" -f "$COMPOSE_FILE" config --services 2>/dev/null) || return 1
+  printf '%s\n' "$services" | grep -Fxq "$service_name"
 }
 
 resolve_target_postgres_db() {
@@ -1917,11 +1923,11 @@ wait_for_service_ready() {
       status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$container_id" 2>/dev/null || true)
       case "$status" in
         healthy|running)
-          echo "服务 $service 已就绪（$status）"
+          echo "服务 $service 已就绪（${status}）"
           return 0
           ;;
         exited|dead)
-          echo "错误：服务 $service 启动失败（$status）" >&2
+          echo "错误：服务 $service 启动失败（${status}）" >&2
           return 1
           ;;
       esac
@@ -1947,11 +1953,11 @@ wait_for_container_ready() {
 
     case "$status" in
       healthy|running)
-        echo "容器 $container_name 已就绪（$status）"
+        echo "容器 $container_name 已就绪（${status}）"
         return 0
         ;;
       exited|dead)
-        echo "错误：容器 $container_name 状态异常（$status）" >&2
+        echo "错误：容器 $container_name 状态异常（${status}）" >&2
         return 1
         ;;
     esac
@@ -1975,7 +1981,7 @@ ensure_postgres_service() {
   fi
 
   if postgres_container_exists; then
-    echo "检测到已存在 PostgreSQL 容器: $POSTGRES_CONTAINER_NAME，直接复用。"
+    echo "检测到已存在 PostgreSQL 容器: ${POSTGRES_CONTAINER_NAME}，直接复用。"
     wait_for_container_ready "$POSTGRES_CONTAINER_NAME" "${DOCKER_POSTGRES_READY_TIMEOUT:-120}"
     return 0
   fi
@@ -2039,7 +2045,7 @@ prepare_backend_for_db_action() {
   # 检查 backend 镜像是否已存在，已存在则跳过测速和构建
   backend_image=$("${COMPOSE_CMD[@]}" -f "$COMPOSE_FILE" config --images 2>/dev/null | grep -i backend | head -n 1 || true)
   if [ -n "$backend_image" ] && docker image inspect "$backend_image" >/dev/null 2>&1; then
-    echo "backend 镜像已存在（$backend_image），跳过构建。"
+    echo "backend 镜像已存在（${backend_image}），跳过构建。"
     return 0
   fi
 
@@ -2057,8 +2063,12 @@ prepare_backend_for_db_action() {
     build_args+=(--pull)
   fi
 
+  if [ -n "${DOCKER_BUILD_PROXY:-}" ]; then
+    build_args+=(--build-arg "HTTP_PROXY=${DOCKER_BUILD_PROXY}" --build-arg "HTTPS_PROXY=${DOCKER_BUILD_PROXY}" --build-arg "http_proxy=${DOCKER_BUILD_PROXY}" --build-arg "https_proxy=${DOCKER_BUILD_PROXY}")
+  fi
+
   echo "构建 backend 镜像（数据库维护模式）..."
-  "${COMPOSE_CMD[@]}" -f "$COMPOSE_FILE" build "${build_args[@]}" backend
+  "${COMPOSE_CMD[@]}" -f "$COMPOSE_FILE" build ${build_args[@]+"${build_args[@]}"} backend
 
   cleanup_ranked_dir
 }
@@ -2182,7 +2192,7 @@ run_db_init() {
     if postgres_database_exists "$target_db"; then
       echo "✔ 数据库已存在：$target_db"
     else
-      echo "数据库不存在：$target_db，自动创建..."
+      echo "数据库不存在：${target_db}，自动创建..."
       create_postgres_database "$target_db"
       echo "✔ 数据库已创建：$target_db"
     fi
@@ -2317,12 +2327,16 @@ run_local_mode() {
     build_args+=(--pull)
   fi
 
+  if [ -n "${DOCKER_BUILD_PROXY:-}" ]; then
+    build_args+=(--build-arg "HTTP_PROXY=${DOCKER_BUILD_PROXY}" --build-arg "HTTPS_PROXY=${DOCKER_BUILD_PROXY}" --build-arg "http_proxy=${DOCKER_BUILD_PROXY}" --build-arg "https_proxy=${DOCKER_BUILD_PROXY}")
+  fi
+
   if [ "${DOCKER_FORCE_RECREATE:-1}" = "1" ]; then
     up_args+=(--force-recreate)
   fi
 
   echo "构建业务服务镜像..."
-  "${COMPOSE_CMD[@]}" -f "$COMPOSE_FILE" build "${build_args[@]}"
+  "${COMPOSE_CMD[@]}" -f "$COMPOSE_FILE" build ${build_args[@]+"${build_args[@]}"}
 
   echo "启动容器（本地构建模式）..."
   "${COMPOSE_CMD[@]}" -f "$COMPOSE_FILE" up "${up_args[@]}"
