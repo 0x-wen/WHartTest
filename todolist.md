@@ -157,3 +157,31 @@
 - [ ] **重点拆解 3 · 混合 RAG 知识库与上下文截断管理（`knowledge` + `requirements/context_limits.py`）**
   - 研究 Qdrant Dense + BM25 稀疏向量混合检索与切片召回效果，评估可直接借鉴到自研平台“需求/规范/历史缺陷知识库”的设计。
 - [ ] **收敛最终行动路线**：吸收上述 AI 工程亮点，回归并推进独立轻量的 **Web3 AI-Native 测试平台**（Markdown 用例真源 + 混合 UI 缓存执行 + EIP-1193/AI 审签/Anvil + Checkpoint 暂停 + NDJSON 可观测 + 可插拔 `BugSink`/`Reporter`）。
+
+---
+
+## 五、可借鉴的完全开源 AI 测试与 Web3 基建项目清单（跳过闭源 SaaS）
+
+> 用于替代重 PO / 网页版 Postman 底座，后续搭建自研 **Web3 AI-Native 测试平台**时直接按模块对标翻源码或复用：
+
+### 1. AI-Native UI 执行与自愈层
+- **`browserbase/stagehand`（MIT）**：基于 Playwright/CDP，重点借鉴 **`act` / `extract` / `observe` 三原语 + Action Cache（动作缓存）** 混合降级机制。
+- **`web-infra-dev/midscene`（MIT）**：字节开源视觉 + YAML/自然语言驱动框架，重点借鉴其 **Playwright/Vitest 集成、视觉兜底缓存、私有化本地视觉模型接入**。
+- **`microsoft/playwright-mcp`（Apache 2.0 生态）**：微软官方无障碍树 MCP，借鉴其 **Accessibility Snapshot 压缩喂给 LLM** 以大幅降低 Token 成本。
+- **`magnitudedev/browser-agent`（Apache 2.0）**：视觉优先多 Agent 框架，借鉴其 **Planner / Executor 双 Agent 拆解结构**。
+- **`antiwork/shortest`（MIT）**：极简自然语言 Playwright 测试框架，参考其极简 Runner 封装。
+
+### 2. Web3 钱包与本地链沙盒层
+- **`foundry-rs/foundry`（Anvil）**：Rust 本地以太坊节点，作为测试沙盒底座（主网 Fork、`evm_snapshot` / `evm_revert` 毫秒级回滚、`impersonate`）。
+- **`Synthetixio/synpress` & `TenKeyLabs/dappwright`**：基于 Playwright 的开源 Web3 钱包扩展自动化插件（若需真实浏览器扩展弹窗交互可直接参考/复用）。
+
+### 3. API 回归 & PR Diff 变更感知层（对应阶段 2）
+- **`keploy/keploy`（Apache 2.0 核心）**：eBPF 无侵入录制真实流量自动生成 API 回归用例与 Mock 依赖。
+- **`The-PR-Agent/pr-agent`（Apache 2.0）**：社区开源版 PR 自动审查 Agent，重点借鉴其 **`git diff` 抓取切分 + PR 评论区结构化回写机制**，用来构建代码变更 vs Markdown 用例一致性预判 Skill。
+- **`qodo-ai/qodo-cover`（AGPL-3.0，已归档）**：仅参考其 **“跑测试 → 读覆盖率缺口 → 迭代提示 LLM 补用例”** 闭环思路。
+
+### 4. 源码阅读优先级建议
+- [ ] **UI 执行底座**：`stagehand` + `midscene`
+- [ ] **Web3 沙盒与钱包**：`foundry` (Anvil) + `synpress`
+- [ ] **API 回归**：`keploy`
+- [ ] **PR Diff 分析 + Agent 守护**：`pr-agent` + `WHartTest/orchestrator_integration`
